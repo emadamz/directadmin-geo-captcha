@@ -29,7 +29,8 @@ SecRule ENV:GEOIP_COUNTRY_CODE "@rx ^(?:CN|RU)$" \
     "id:100101,phase:1,redirect:https://captcha.example.com/challenge,status:302,log,msg:'Geo CAPTCHA challenge required',chain"
     SecRule IP:geo_captcha_clearance "!@eq 1" "chain"
     SecRule REQUEST_HEADERS:Host "!@rx (?i)^captcha\\.example\\.com(?::[0-9]+)?$" "chain"
-    SecRule REQUEST_METHOD "@rx ^(?:GET|HEAD)$" ""
+    SecRule REQUEST_METHOD "@rx ^(?:GET|HEAD)$" "chain"
+    SecRule REQUEST_HEADERS:Accept "@contains text/html" ""
 
 # Do not silently pass non-browser/API methods without verification. These
 # requests receive 403 and should be retried after a browser challenge.
@@ -38,3 +39,12 @@ SecRule ENV:GEOIP_COUNTRY_CODE "@rx ^(?:CN|RU)$" \
     SecRule IP:geo_captcha_clearance "!@eq 1" "chain"
     SecRule REQUEST_HEADERS:Host "!@rx (?i)^captcha\\.example\\.com(?::[0-9]+)?$" "chain"
     SecRule REQUEST_METHOD "!@rx ^(?:GET|HEAD)$" ""
+
+# Browser navigation is required for the interactive challenge. API/AJAX and
+# other non-HTML requests are denied instead of receiving an HTML redirect.
+SecRule ENV:GEOIP_COUNTRY_CODE "@rx ^(?:CN|RU)$" \
+    "id:100103,phase:1,deny,status:403,log,msg:'Geo CAPTCHA requires browser verification',chain"
+    SecRule IP:geo_captcha_clearance "!@eq 1" "chain"
+    SecRule REQUEST_HEADERS:Host "!@rx (?i)^captcha\\.example\\.com(?::[0-9]+)?$" "chain"
+    SecRule REQUEST_METHOD "@rx ^(?:GET|HEAD)$" "chain"
+    SecRule REQUEST_HEADERS:Accept "!@contains text/html" ""
