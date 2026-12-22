@@ -5,8 +5,8 @@
 # 2. Configure LiteSpeed GeoIP2 first (COUNTRY_DB -> GEOIP_COUNTRY_CODE).
 # 3. Confirm ENV:GEOIP_COUNTRY_CODE is populated in ModSecurity on this LSWS build.
 # 4. Configure a global writable SecDataDir for persistent IP collections.
-# 5. This rule challenges browser-safe GET/HEAD requests. Unsafe methods are
-#    denied until the client completes a browser challenge and retries.
+# 5. Only HTML GET/HEAD navigations are redirected. API/AJAX and unsafe
+#    methods receive 403 until the visitor verifies in a browser.
 #
 # Do not use LiteSpeed's built-in CAPTCHA action (verifycaptcha). The challenge
 # is served by this project's own PHP application.
@@ -28,7 +28,7 @@ SecRule RESPONSE_HEADERS:X-Geo-Captcha-Verified "@streq 1" \
 SecRule ENV:GEOIP_COUNTRY_CODE "@rx ^(?:CN|RU)$" \
     "id:100101,phase:1,redirect:https://captcha.example.com/challenge,status:302,log,msg:'Geo CAPTCHA challenge required',chain"
     SecRule IP:geo_captcha_clearance "!@eq 1" "chain"
-    SecRule REQUEST_HEADERS:Host "!@rx (?i)^captcha\\.example\\.com(?::[0-9]+)?$" "chain"
+    SecRule REQUEST_HEADERS:Host "!@rx (?i)^captcha\.example\.com(?::[0-9]+)?$" "chain"
     SecRule REQUEST_METHOD "@rx ^(?:GET|HEAD)$" "chain"
     SecRule REQUEST_HEADERS:Accept "@contains text/html" ""
 
@@ -37,7 +37,7 @@ SecRule ENV:GEOIP_COUNTRY_CODE "@rx ^(?:CN|RU)$" \
 SecRule ENV:GEOIP_COUNTRY_CODE "@rx ^(?:CN|RU)$" \
     "id:100102,phase:1,deny,status:403,log,msg:'Geo CAPTCHA required before non-GET/HEAD request',chain"
     SecRule IP:geo_captcha_clearance "!@eq 1" "chain"
-    SecRule REQUEST_HEADERS:Host "!@rx (?i)^captcha\\.example\\.com(?::[0-9]+)?$" "chain"
+    SecRule REQUEST_HEADERS:Host "!@rx (?i)^captcha\.example\.com(?::[0-9]+)?$" "chain"
     SecRule REQUEST_METHOD "!@rx ^(?:GET|HEAD)$" ""
 
 # Browser navigation is required for the interactive challenge. API/AJAX and
@@ -45,6 +45,6 @@ SecRule ENV:GEOIP_COUNTRY_CODE "@rx ^(?:CN|RU)$" \
 SecRule ENV:GEOIP_COUNTRY_CODE "@rx ^(?:CN|RU)$" \
     "id:100103,phase:1,deny,status:403,log,msg:'Geo CAPTCHA requires browser verification',chain"
     SecRule IP:geo_captcha_clearance "!@eq 1" "chain"
-    SecRule REQUEST_HEADERS:Host "!@rx (?i)^captcha\\.example\\.com(?::[0-9]+)?$" "chain"
+    SecRule REQUEST_HEADERS:Host "!@rx (?i)^captcha\.example\.com(?::[0-9]+)?$" "chain"
     SecRule REQUEST_METHOD "@rx ^(?:GET|HEAD)$" "chain"
     SecRule REQUEST_HEADERS:Accept "!@contains text/html" ""
