@@ -74,7 +74,7 @@ if ($path === '/challenge' && $_SERVER['REQUEST_METHOD'] === 'GET') {
 const ticket=' . json_encode($ticket) . ', nonce=' . json_encode($nonce) . ', difficulty=' . $difficulty . ';
 document.getElementById("go").onclick=async()=>{const s=document.getElementById("status"),b=document.getElementById("go");b.disabled=true;s.textContent="Verifying…";
 let n=0;for(;n<100000000;n++){const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(nonce+":"+n));const a=new Uint8Array(d);let z=0;for(const x of a){if(x===0){z+=8;continue;}z+=Math.clz32(x)-24;break;}if(z>=difficulty)break;}
-const r=await fetch("/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ticket,solution:String(n)})});if(r.ok){location.replace("/");}else{s.textContent="Verification failed. Reload and try again.";b.disabled=false;}};</script></html>';
+const r=await fetch("/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ticket,solution:String(n)})});if(r.ok){if(history.length>1){history.back();}else{location.replace("/");}}else{s.textContent="Verification failed. Reload and try again.";b.disabled=false;}};</script></html>';
     exit;
 }
 if ($path === '/verify' && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -83,6 +83,10 @@ if ($path === '/verify' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $clearance = $service->verify((string)($body['ticket'] ?? ''), (string)($body['solution'] ?? ''), $host);
     if (!$clearance) jsonResponse(403, ['error'=>'verification_failed']);
     setcookie($cookieName, $clearance, ['expires'=>time()+$config['clearance_ttl'],'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
-    jsonResponse(200, ['status'=>'verified']);
+    // ModSecurity consumes this response-only marker in phase 3. It is emitted
+    // only after the single-use challenge ticket and proof-of-work are valid.
+    header('X-Geo-Captcha-Verified: 1');
+    http_response_code(204);
+    exit;
 }
 http_response_code(404); echo 'Not found';

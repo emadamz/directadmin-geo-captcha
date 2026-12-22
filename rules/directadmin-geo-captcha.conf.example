@@ -1,0 +1,51 @@
+# DirectAdmin Geo CAPTCHA - LiteSpeed Enterprise / ModSecurity
+#
+# IMPORTANT:
+# 1. Replace captcha.example.com with the dedicated HTTPS challenge hostname.
+# 2. Configure LiteSpeed GeoIP2 first (COUNTRY_DB -> GEOIP_COUNTRY_CODE).
+# 3. Confirm ENV:GEOIP_COUNTRY_CODE is populated in ModSecurity on this LSWS build.
+# 4. Configure a global writable SecDataDir for persistent IP collections.
+# 5. Only HTML GET/HEAD navigations are redirected. API/AJAX and unsafe
+#    methods receive 403 until the visitor verifies in a browser.
+#
+# Do not use LiteSpeed's built-in CAPTCHA action (verifycaptcha). The challenge
+# is served by this project's own PHP application.
+
+SecAction "id:100100,phase:1,pass,nolog,initcol:ip=%{REMOTE_ADDR}"
+
+# Successful POST /verify responses from the challenge app carry this
+# response-only marker. The app emits it only after validating the PoW ticket.
+# The ModSecurity response phase then grants this client IP 24 hours.
+SecRule RESPONSE_HEADERS:X-Geo-Captcha-Verified "@streq 1" \
+    "id:100104,phase:3,pass,nolog,chain"
+    SecRule REQUEST_FILENAME "@streq /verify" "chain"
+    SecRule REQUEST_HEADERS:Host "@rx (?i)^captcha\\.example\\.com(?::[0-9]+)?$" "chain"
+    SecRule REQUEST_METHOD "@streq POST" \
+        "setvar:ip.geo_captcha_clearance=1,expirevar:ip.geo_captcha_clearance=86400,log,msg:'Geo CAPTCHA verification accepted; IP cleared for 24 hours'"
+
+# Redirect CN/RU GET/HEAD requests to the self-hosted challenge.
+# The redirect target is deliberately static; do not interpolate client
+# controlled Host/URI data into a ModSecurity redirect target.
+SecRule ENV:GEOIP_COUNTRY_CODE "@rx ^(?:CN|RU)$" \
+    "id:100101,phase:1,redirect:https://captcha.example.com/challenge,status:302,log,msg:'Geo CAPTCHA challenge required',chain"
+    SecRule IP:geo_captcha_clearance "!@eq 1" "chain"
+    SecRule REQUEST_HEADERS:Host "!@rx (?i)^captcha\.example\.com(?::[0-9]+)?$" "chain"
+    SecRule REQUEST_METHOD "@rx ^(?:GET|HEAD)$" "chain"
+    SecRule REQUEST_HEADERS:Accept "@contains text/html" ""
+
+# Do not silently pass non-browser/API methods without verification. These
+# requests receive 403 and should be retried after a browser challenge.
+SecRule ENV:GEOIP_COUNTRY_CODE "@rx ^(?:CN|RU)$" \
+    "id:100102,phase:1,deny,status:403,log,msg:'Geo CAPTCHA required before non-GET/HEAD request',chain"
+    SecRule IP:geo_captcha_clearance "!@eq 1" "chain"
+    SecRule REQUEST_HEADERS:Host "!@rx (?i)^captcha\.example\.com(?::[0-9]+)?$" "chain"
+    SecRule REQUEST_METHOD "!@rx ^(?:GET|HEAD)$" ""
+
+# Browser navigation is required for the interactive challenge. API/AJAX and
+# other non-HTML requests are denied instead of receiving an HTML redirect.
+SecRule ENV:GEOIP_COUNTRY_CODE "@rx ^(?:CN|RU)$" \
+    "id:100103,phase:1,deny,status:403,log,msg:'Geo CAPTCHA requires browser verification',chain"
+    SecRule IP:geo_captcha_clearance "!@eq 1" "chain"
+    SecRule REQUEST_HEADERS:Host "!@rx (?i)^captcha\.example\.com(?::[0-9]+)?$" "chain"
+    SecRule REQUEST_METHOD "@rx ^(?:GET|HEAD)$" "chain"
+    SecRule REQUEST_HEADERS:Accept "!@contains text/html" ""

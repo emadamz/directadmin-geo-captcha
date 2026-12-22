@@ -12,11 +12,13 @@ curl -fsSL https://raw.githubusercontent.com/emadamz/directadmin-geo-captcha/fea
 
 The installer downloads GeoLite2 Country MMDB directly to `/usr/share/GeoIP/GeoLite2-Country.mmdb`, configures the LiteSpeed GeoIP2 database path, installs the PHP application and schedules weekly database updates. It prompts for MaxMind Account ID and License Key.
 
-See [Installation](docs/INSTALLATION.md) before running it.
+See [Installation](docs/INSTALLATION.md) before running it. See [ModSecurity integration](docs/MODSECURITY.md) before enabling the global rule.
 
-## Important deployment status
+## ModSecurity integration status
 
-The installer provisions GeoIP and the challenge application but does not enable a global all-vhost CAPTCHA redirect. LiteSpeed RewriteMap does not support external programs, so a secure clearance-token check cannot be done by a static rewrite rule. A cookie-presence-only rule is trivially forgeable. A trusted request enforcement adapter is still required before production traffic is challenged.
+A custom rule set is provided in `rules/directadmin-geo-captcha.conf.example`. It redirects CN/RU browser HTML navigations to the self-hosted challenge and grants a 24-hour IP clearance only after the challenge app returns its success marker. It does not use LiteSpeed's built-in CAPTCHA. See [ModSecurity integration](docs/MODSECURITY.md).
+
+The rule is **not enabled by the installer**. Before production activation, verify that LiteSpeed exposes `ENV:GEOIP_COUNTRY_CODE` to ModSecurity and that its persistent IP collections work across workers/restarts on the target server.
 
 ## Components
 - Local MaxMind GeoLite2 Country MMDB.

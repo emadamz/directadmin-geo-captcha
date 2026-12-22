@@ -20,27 +20,32 @@ The installer:
 3. Installs the application under `/opt/directadmin-geo-captcha`.
 4. Creates a random application secret and production `.env`.
 5. Configures LiteSpeed's documented `ipToGeo/geoipDB` block in `httpd_config.xml`, backing up the original first.
-6. Validates LiteSpeed configuration and performs a graceful reload.
+6. Performs a graceful LiteSpeed reload.
 7. Installs a weekly systemd timer to update GeoLite2.
 
 The MaxMind credentials are stored in `/etc/directadmin-geo-captcha-maxmind.conf` with mode 0600. The database is installed at `/usr/share/GeoIP/GeoLite2-Country.mmdb`.
 
-## Important: enforcement is a separate deployment step
+## ModSecurity enforcement
 
-The installer deliberately does **not** add a global challenge redirect. LiteSpeed 6.3.7 supports GeoIP2 and the `GEOIP_COUNTRY_CODE` rewrite variable, but LiteSpeed's RewriteMap does not support external rewriting programs. A rewrite rule that merely checks whether a clearance cookie exists can be bypassed by forging that cookie.
+A custom ModSecurity rule is provided at `rules/directadmin-geo-captcha.conf.example`. It uses the self-hosted challenge app and does not invoke LiteSpeed's built-in CAPTCHA. Follow [ModSecurity integration](MODSECURITY.md) to install it through DirectAdmin CustomBuild and validate GeoIP visibility plus persistent IP collections on staging.
 
-A complete all-vhost rollout still needs a request enforcement adapter that securely validates the opaque clearance token on every request and safely handles static assets, POST requests, APIs, webhooks, health checks, ACME paths, and customer panels. The PHP application currently provides the challenge and authorization primitives; it is not yet a turnkey all-vhost interceptor.
+The installer does **not** enable the rule automatically. This is intentional: the rule must be tested with the exact LiteSpeed/ModSecurity build and challenge hostname before it is applied globally.
 
-Do not deploy a cookie-presence-only rule. Do not expose `/internal/authorize` publicly. Do not point production traffic at the PHP built-in development server.
+## Operational notes
+
+- The rule redirects only HTML GET/HEAD navigations. Other methods and non-HTML requests (including API/AJAX calls and webhooks) receive 403 until the visitor completes a browser challenge and retries.
+- Clearance is IP-based and shared across all vhosts. Users behind the same NAT share the 24-hour exemption.
+- If the origin is behind a CDN or reverse proxy, configure LiteSpeed's trusted real-client-IP handling before enabling the rule.
+- Do not expose `/internal/authorize` publicly.
+- Do not point production traffic at PHP's built-in development server.
 
 ## Manual checks
 
 ```bash
 /usr/local/lsws/bin/lshttpd -v
-/usr/local/lsws/bin/lshttpd -t
 /usr/local/lsws/bin/lswsctrl status
 systemctl status directadmin-geo-captcha-geoip-update.timer
 ls -lh /usr/share/GeoIP/GeoLite2-Country.mmdb
 ```
 
-Restore the latest `httpd_config.xml.geo-captcha-backup-*` file if the LiteSpeed config test fails. Then run `/usr/local/lsws/bin/lswsctrl reload` only after a successful test.
+Restore the latest `httpd_config.xml.geo-captcha-backup-*` file if the LiteSpeed reload fails. Run another graceful reload only after reviewing the restored configuration.

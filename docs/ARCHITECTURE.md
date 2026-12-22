@@ -17,8 +17,8 @@ A rewrite such as `RewriteCond %{HTTP_COOKIE} geo_captcha_clearance` only checks
 - Internal authorization endpoint restricted to trusted proxy CIDRs.
 - Installer provisions the service, GeoLite2 MMDB, LiteSpeed GeoIP2 database path, and scheduled updates.
 
-## Remaining production integration
+## ModSecurity enforcement
 
-A secure all-vhost deployment needs a supported enforcement adapter, such as a reverse proxy placed in front of LiteSpeed, that validates the opaque clearance token on every request. It must preserve the original host and client IP only from trusted proxy metadata. The challenge page should be served on a dedicated HTTPS hostname or an equivalent same-host path.
+The repository includes `rules/directadmin-geo-captcha.conf.example`. It uses LiteSpeed's `ENV:GEOIP_COUNTRY_CODE` in ModSecurity, redirects CN/RU HTML GET/HEAD navigations to a dedicated challenge hostname, and records an IP-scoped 24-hour clearance in response phase only when the challenge app returns `X-Geo-Captcha-Verified: 1` from a successful `POST /verify`. The app emits this marker only after validating the single-use HMAC ticket and proof-of-work.
 
-Before enabling global enforcement, test static assets, downloads, POST requests, APIs, webhooks, health checks, ACME challenges, admin panels, cache behavior, and multi-domain cookie isolation.
+This avoids trusting a client-supplied cookie and does not invoke LiteSpeed's built-in CAPTCHA. The rule depends on the LiteSpeed build exposing the GeoIP environment variable to ModSecurity and supporting persistent IP collections; validate both on staging before global activation. Non-HTML and unsafe methods are denied until the visitor verifies in a browser. See [MODSECURITY.md](MODSECURITY.md).
