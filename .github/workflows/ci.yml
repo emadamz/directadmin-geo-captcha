@@ -11,9 +11,15 @@ jobs:
         with:
           php-version: '8.2'
           extensions: pdo_sqlite, openssl
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
       - run: composer validate --no-check-publish
       - run: composer install --no-interaction --prefer-dist
       - run: php -l public/index.php
+      - run: php -l config/config.example.php
       - run: php -l src/ChallengeService.php
       - run: php -l src/Database.php
       - run: php -l src/GeoIp.php
+      - run: bash -n scripts/install.sh scripts/update-geoip.sh
+      - run: python3 -m py_compile scripts/configure-litespeed-geoip.py
