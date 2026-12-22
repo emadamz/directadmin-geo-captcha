@@ -19,6 +19,7 @@ SecAction "id:100100,phase:1,pass,nolog,initcol:ip=%{REMOTE_ADDR}"
 SecRule RESPONSE_HEADERS:X-Geo-Captcha-Verified "@streq 1" \
     "id:100104,phase:3,pass,nolog,chain"
     SecRule REQUEST_URI "@streq /verify" "chain"
+    SecRule REQUEST_HEADERS:Host "@rx (?i)^captcha\\.example\\.com(?::[0-9]+)?$" "chain"
     SecRule REQUEST_METHOD "@streq POST" \
         "setvar:ip.geo_captcha_clearance=1,expirevar:ip.geo_captcha_clearance=86400,log,msg:'Geo CAPTCHA verification accepted; IP cleared for 24 hours'"
 
