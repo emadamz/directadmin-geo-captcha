@@ -37,7 +37,9 @@ final class ChallengeService
         [$payload, $sig] = $parts;
         $expected = $this->b64(hash_hmac('sha256', $payload, $this->secret, true));
         if (!hash_equals($expected, $sig)) return null;
-        $data = json_decode($this->unb64($payload), true);
+        $decoded = $this->unb64($payload);
+        if ($decoded === false) return null;
+        $data = json_decode($decoded, true);
         if (!is_array($data) || ($data['host'] ?? '') !== $host || (int)($data['exp'] ?? 0) < time()) return null;
         $id = (string)($data['id'] ?? '');
         $nonce = (string)($data['nonce'] ?? '');
