@@ -19,7 +19,7 @@ The clearance is IP-based and shared across all vhosts on this server. It is not
 2. Copy `rules/directadmin-geo-captcha.conf.example` to your persistent CustomBuild rules directory:
    ```bash
    install -d -m 0755 /usr/local/directadmin/custombuild/custom/modsecurity/conf
-   install -m 0644 rules/directadmin-geo-captcha.conf.example \
+   install -m 0644 /opt/directadmin-geo-captcha/rules/directadmin-geo-captcha.conf.example \
      /usr/local/directadmin/custombuild/custom/modsecurity/conf/zz_directadmin_geo_captcha.conf
    ```
 3. Replace every occurrence of `captcha.example.com` in the installed rule with the real challenge hostname.
