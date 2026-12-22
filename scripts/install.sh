@@ -21,9 +21,11 @@ need curl; need tar; need python3; need php; need composer; need systemctl; need
 
 VERSION=$("${LSWS_ROOT}/bin/lshttpd" -v 2>&1 || true)
 log "Detected LiteSpeed: $VERSION"
-if ! grep -Eq '6\.3\.[7-9]|6\.[4-9]\.' <<<"$VERSION"; then
-  die "This installer expects LiteSpeed Enterprise 6.3.7 or newer. Detected: $VERSION"
-fi
+VERSION_NUM=$(grep -oE '[0-9]+\\.[0-9]+\\.[0-9]+' <<<"$VERSION" | head -1 || true)
+[[ -n "$VERSION_NUM" ]] || die "Could not parse LiteSpeed version: $VERSION"
+MIN_VERSION=$(printf '%s\\n' "6.3.7" "$VERSION_NUM" | sort -V | head -1)
+[[ "$MIN_VERSION" == "6.3.7" ]] || die "LiteSpeed Enterprise 6.3.7 or newer is required. Detected: $VERSION"
+grep -qi 'Enterprise' <<<"$VERSION" || die "LiteSpeed Enterprise is required; detected edition: $VERSION"
 
 PHP_VERSION=$(php -r 'echo PHP_VERSION_ID;')
 (( PHP_VERSION >= 80200 )) || die "PHP CLI >= 8.2 is required (detected $(php -v | head -1)). Install matching PHP extensions and Composer first."
@@ -134,7 +136,7 @@ systemctl enable --now directadmin-geo-captcha-geoip-update.timer
 
 log "Configuring LiteSpeed GeoIP2 database path"
 CONFIG_RESULT=$(python3 "$APP_DIR/scripts/configure-litespeed-geoip.py" "$LSWS_CONFIG" "$GEOIP_DB")
-printf '%s\\n' "$CONFIG_RESULT"
+printf '%s\n' "$CONFIG_RESULT"
 if ! "${LSWS_ROOT}/bin/lswsctrl" reload; then
   CONFIG_BACKUP=$(sed -n 's/^BACKUP=//p' <<<"$CONFIG_RESULT")
   [[ -n "$CONFIG_BACKUP" && -f "$CONFIG_BACKUP" ]] && cp -a "$CONFIG_BACKUP" "$LSWS_CONFIG"
