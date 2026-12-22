@@ -16,5 +16,5 @@ return [
     'pow_difficulty' => min(24, max(8, (int) $env('POW_DIFFICULTY', '18'))),
     'rate_limit' => max(1, (int) $env('RATE_LIMIT_PER_MINUTE', '30')),
     'cookie_name' => $env('COOKIE_NAME', 'geo_captcha_clearance'),
-    'trusted_proxy_cidrs' => array_values(array_filter(array_map('trim', explode(',', $env('TRUSTED_PROXY_CIDRS', '127.0.0.1/32,::1/128')))),
+    'trusted_proxy_cidrs' => array_values(array_filter(array_map('trim', explode(',', $env('TRUSTED_PROXY_CIDRS', '127.0.0.1/32,::1/128'))))),
 ];
