@@ -1,0 +1,7 @@
+.env
+/vendor/
+/var/*
+!/var/.gitkeep
+*.log
+.phpunit.cache/
+.DS_Store
