@@ -1,27 +1,24 @@
-# Architecture and LiteSpeed integration boundary
+# Architecture and LiteSpeed 6.3.7 integration boundary
 
-The service separates two concerns:
+LiteSpeed Enterprise 6.3.7 supports MaxMind GeoIP2 MMDB databases and exports `GEOIP_COUNTRY_CODE` for rewrite conditions when configured with DB name `COUNTRY_DB`. The global database configuration is stored in `/usr/local/lsws/conf/httpd_config.xml` under `ipToGeo/geoipDB`.
 
-1. GeoIP decision and challenge/clearance lifecycle (PHP).
-2. Enforcement on every request (a trusted request gateway).
+LiteSpeed supports RewriteMap types `txt`, `rnd`, and `int`; it does not support Apache's `prg:` external rewriting program. Therefore a dynamic per-request call to a PHP authorization endpoint cannot be implemented with a normal RewriteMap.
 
-The gateway calls `GET /internal/authorize` before serving a request. It must pass the original Host and client address using a trusted transport. A 204 means allow; 401 means send a browser GET to `/challenge`. The internal endpoint must not be exposed publicly.
+## Why a cookie-presence rule is not safe
 
-## Important DirectAdmin + LiteSpeed note
+A rewrite such as `RewriteCond %{HTTP_COOKIE} geo_captcha_clearance` only checks whether a cookie string exists. Any visitor can forge that cookie name and value. The application issues random host-bound clearance tokens and stores only their hashes in SQLite; validating them requires a trusted application or gateway.
 
-LiteSpeed's built-in CAPTCHA is not used. A ModSecurity redirect based only on country plus the *presence* of a cookie is not secure: a visitor can forge that cookie. ModSecurity does not automatically validate this application's SQLite-backed opaque token. Therefore this repository intentionally does not ship a global ModSecurity rule that would create a bypass or lock out all virtual hosts.
+## Current implementation
 
-Before production enforcement, choose and test one of these approaches:
-- Put a supported reverse-proxy gateway in front of LiteSpeed and configure it to call the authorization endpoint for every request; or
-- Implement a LiteSpeed/ModSecurity connector that securely validates the opaque clearance token against this service (not merely cookie presence).
+- PHP challenge/verification service with proof-of-work.
+- MaxMind GeoLite2 Country lookup and configurable protected country list.
+- HMAC-signed short-lived single-use challenge tickets.
+- Random 24-hour host-bound clearance cookie.
+- Internal authorization endpoint restricted to trusted proxy CIDRs.
+- Installer provisions the service, GeoLite2 MMDB, LiteSpeed GeoIP2 database path, and scheduled updates.
 
-The current PHP endpoint is a working challenge/verification service, not a turnkey all-vhost LiteSpeed interceptor. Validate static assets, POST requests, APIs, webhooks, health checks, ACME paths, and admin login flows in staging before global rollout.
+## Remaining production integration
 
-## Request flow
+A secure all-vhost deployment needs a supported enforcement adapter, such as a reverse proxy placed in front of LiteSpeed, that validates the opaque clearance token on every request. It must preserve the original host and client IP only from trusted proxy metadata. The challenge page should be served on a dedicated HTTPS hostname or an equivalent same-host path.
 
-1. Gateway identifies the client IP. Forwarded headers are trusted only when the immediate peer is in configured trusted proxy ranges.
-2. GeoIP2 Country lookup checks configured ISO country codes.
-3. If country is not protected, allow.
-4. If protected, check the random clearance token against SQLite, host-bound and time-limited.
-5. If no valid clearance exists, redirect browser navigation to the challenge page.
-6. Successful proof issues a Secure, HttpOnly, SameSite=Lax cookie for 24 hours.
+Before enabling global enforcement, test static assets, downloads, POST requests, APIs, webhooks, health checks, ACME challenges, admin panels, cache behavior, and multi-domain cookie isolation.
