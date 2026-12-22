@@ -24,21 +24,37 @@ function jsonResponse(int $status, array $data): never {
     http_response_code($status); header('Content-Type: application/json; charset=utf-8');
     echo json_encode($data, JSON_UNESCAPED_SLASHES); exit;
 }
+function ipInCidr(string $ip, string $cidr): bool {
+    [$network, $prefix] = array_pad(explode('/', $cidr, 2), 2, null);
+    $ipBin = @inet_pton($ip);
+    $netBin = @inet_pton($network);
+    if ($ipBin === false || $netBin === false || strlen($ipBin) !== strlen($netBin)) return false;
+    $maxBits = strlen($ipBin) * 8;
+    $bits = $prefix === null ? $maxBits : filter_var($prefix, FILTER_VALIDATE_INT);
+    if ($bits === false || $bits < 0 || $bits > $maxBits) return false;
+    $bytes = intdiv($bits, 8); $remaining = $bits % 8;
+    if ($bytes > 0 && substr($ipBin, 0, $bytes) !== substr($netBin, 0, $bytes)) return false;
+    if ($remaining === 0) return true;
+    $mask = (0xff << (8 - $remaining)) & 0xff;
+    return (ord($ipBin[$bytes]) & $mask) === (ord($netBin[$bytes]) & $mask);
+}
+function isTrustedProxy(string $ip, array $cfg): bool {
+    foreach ($cfg['trusted_proxy_cidrs'] as $cidr) if (ipInCidr($ip, $cidr)) return true;
+    return false;
+}
 function clientIp(array $cfg): string {
     $remote = $_SERVER['REMOTE_ADDR'] ?? '';
     if (filter_var($remote, FILTER_VALIDATE_IP) === false) return '';
-    foreach ($cfg['trusted_proxy_cidrs'] as $cidr) {
-        [$net,$bits] = array_pad(explode('/', $cidr, 2), 2, null);
-        if ($net === $remote) {
-            $forwarded = trim(explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')[0]);
-            if (filter_var($forwarded, FILTER_VALIDATE_IP)) return $forwarded;
-        }
+    if (isTrustedProxy($remote, $cfg)) {
+        $forwarded = trim(explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')[0]);
+        if (filter_var($forwarded, FILTER_VALIDATE_IP)) return $forwarded;
     }
     return $remote;
 }
 if ($path === '/health') jsonResponse(200, ['status'=>'ok']);
 if ($path === '/internal/authorize') {
-    // Must be blocked at the web server to gateway/private source addresses only.
+    $remote = $_SERVER['REMOTE_ADDR'] ?? '';
+    if (!isTrustedProxy($remote, $config)) { http_response_code(404); exit; }
     if (!$service->hasClearance($_COOKIE[$cookieName] ?? null, $host)) {
         $ip = clientIp($config);
         $country = (new GeoIp($config['geoip_db']))->countryCode($ip);
