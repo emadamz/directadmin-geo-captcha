@@ -57,8 +57,9 @@ log "Downloading the free MaxMind GeoLite2 Country database"
 TMP_DIR=$(mktemp -d)
 cleanup(){ rm -rf "$TMP_DIR"; }
 trap cleanup EXIT
-curl --fail --location --silent --show-error --retry 3 \
-  --user "$MAXMIND_ACCOUNT_ID:$MAXMIND_LICENSE_KEY" \
+printf 'user = "%s:%s"\\n' "$MAXMIND_ACCOUNT_ID" "$MAXMIND_LICENSE_KEY" > "$TMP_DIR/curl.conf"
+chmod 0600 "$TMP_DIR/curl.conf"
+curl --config "$TMP_DIR/curl.conf" --fail --location --silent --show-error --retry 3 \
   --output "$TMP_DIR/geolite2-country.tar.gz" \
   'https://download.maxmind.com/geoip/databases/GeoLite2-Country/download?suffix=tar.gz' \
   || die "MaxMind download failed. Verify the account, license key, GeoLite subscription, and outbound HTTPS."
