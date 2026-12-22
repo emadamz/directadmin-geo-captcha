@@ -20,12 +20,12 @@ The installer:
 3. Installs the application under `/opt/directadmin-geo-captcha`.
 4. Creates a random application secret and production `.env`.
 5. Configures LiteSpeed's documented `ipToGeo/geoipDB` block in `httpd_config.xml`, backing up the original first.
-6. Validates LiteSpeed configuration and performs a graceful reload.
+6. Performs a graceful LiteSpeed reload.
 7. Installs a weekly systemd timer to update GeoLite2.
 
 The MaxMind credentials are stored in `/etc/directadmin-geo-captcha-maxmind.conf` with mode 0600. The database is installed at `/usr/share/GeoIP/GeoLite2-Country.mmdb`.
 
-## Important: enforcement is a separate deployment step
+## ModSecurity enforcement\n\nA custom ModSecurity rule is provided at `rules/directadmin-geo-captcha.conf.example`. It uses the self-hosted challenge app and does not invoke LiteSpeed's built-in CAPTCHA. Follow [ModSecurity integration](MODSECURITY.md) to install it through DirectAdmin CustomBuild and validate GeoIP visibility plus persistent IP collections on staging. The installer does not enable the rule automatically.\n\n## Important: enforcement is a separate deployment step
 
 The installer deliberately does **not** add a global challenge redirect. LiteSpeed 6.3.7 supports GeoIP2 and the `GEOIP_COUNTRY_CODE` rewrite variable, but LiteSpeed's RewriteMap does not support external rewriting programs. A rewrite rule that merely checks whether a clearance cookie exists can be bypassed by forging that cookie.
 
