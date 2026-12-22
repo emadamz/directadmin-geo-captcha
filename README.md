@@ -12,7 +12,7 @@ curl -fsSL https://raw.githubusercontent.com/emadamz/directadmin-geo-captcha/fea
 
 The installer downloads GeoLite2 Country MMDB directly to `/usr/share/GeoIP/GeoLite2-Country.mmdb`, configures the LiteSpeed GeoIP2 database path, installs the PHP application and schedules weekly database updates. It prompts for MaxMind Account ID and License Key.
 
-See [Installation](docs/INSTALLATION.md) before running it.
+See [Installation](docs/INSTALLATION.md) before running it. See [ModSecurity integration](docs/MODSECURITY.md) before enabling the global rule.
 
 ## Important deployment status
 
