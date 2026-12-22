@@ -6,7 +6,6 @@ DATA_DIR="/var/lib/directadmin-geo-captcha"
 GEOIP_DIR="/usr/share/GeoIP"
 GEOIP_DB="${GEOIP_DIR}/GeoLite2-Country.mmdb"
 MAXMIND_CONFIG="/etc/directadmin-geo-captcha-maxmind.conf"
-REPO="https://github.com/emadamz/directadmin-geo-captcha.git"
 REF="${REPO_REF:-feat/geoip-altcha-integration}"
 LSWS_ROOT="${LSWS_ROOT:-/usr/local/lsws}"
 LSWS_CONFIG="${LSWS_ROOT}/conf/httpd_config.xml"
@@ -134,9 +133,15 @@ systemctl daemon-reload
 systemctl enable --now directadmin-geo-captcha-geoip-update.timer
 
 log "Configuring LiteSpeed GeoIP2 database path"
-python3 "$APP_DIR/scripts/configure-litespeed-geoip.py" "$LSWS_CONFIG" "$GEOIP_DB"
-"${LSWS_ROOT}/bin/lshttpd" -t >/dev/null 2>&1 || die "LiteSpeed configuration test failed. Restore the backup listed by configure-litespeed-geoip.py before restarting."
-"${LSWS_ROOT}/bin/lswsctrl" reload
+CONFIG_RESULT=$(python3 "$APP_DIR/scripts/configure-litespeed-geoip.py" "$LSWS_CONFIG" "$GEOIP_DB")
+printf '%s\\n' "$CONFIG_RESULT"
+if ! "${LSWS_ROOT}/bin/lswsctrl" reload; then
+  CONFIG_BACKUP=$(sed -n 's/^BACKUP=//p' <<<"$CONFIG_RESULT")
+  [[ -n "$CONFIG_BACKUP" && -f "$CONFIG_BACKUP" ]] && cp -a "$CONFIG_BACKUP" "$LSWS_CONFIG"
+  "${LSWS_ROOT}/bin/lswsctrl" reload || true
+  die "LiteSpeed reload failed. The previous configuration was restored if a backup was available."
+fi
+"${LSWS_ROOT}/bin/lswsctrl" status || die "LiteSpeed did not report a healthy status after reload."
 
 log "Installation completed: GeoLite2 is installed and LiteSpeed GeoIP2 is configured."
 cat <<EOF
