@@ -21,9 +21,9 @@ need curl; need tar; need python3; need php; need composer; need systemctl; need
 
 VERSION=$("${LSWS_ROOT}/bin/lshttpd" -v 2>&1 || true)
 log "Detected LiteSpeed: $VERSION"
-VERSION_NUM=$(grep -oE '[0-9]+\\.[0-9]+\\.[0-9]+' <<<"$VERSION" | head -1 || true)
+VERSION_NUM=$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' <<<"$VERSION" | head -1 || true)
 [[ -n "$VERSION_NUM" ]] || die "Could not parse LiteSpeed version: $VERSION"
-MIN_VERSION=$(printf '%s\\n' "6.3.7" "$VERSION_NUM" | sort -V | head -1)
+MIN_VERSION=$(printf '%s\n' "6.3.7" "$VERSION_NUM" | sort -V | head -1)
 [[ "$MIN_VERSION" == "6.3.7" ]] || die "LiteSpeed Enterprise 6.3.7 or newer is required. Detected: $VERSION"
 grep -qi 'Enterprise' <<<"$VERSION" || die "LiteSpeed Enterprise is required; detected edition: $VERSION"
 
@@ -57,7 +57,7 @@ log "Downloading the free MaxMind GeoLite2 Country database"
 TMP_DIR=$(mktemp -d)
 cleanup(){ rm -rf "$TMP_DIR"; }
 trap cleanup EXIT
-printf 'user = "%s:%s"\\n' "$MAXMIND_ACCOUNT_ID" "$MAXMIND_LICENSE_KEY" > "$TMP_DIR/curl.conf"
+printf 'user = "%s:%s"\n' "$MAXMIND_ACCOUNT_ID" "$MAXMIND_LICENSE_KEY" > "$TMP_DIR/curl.conf"
 chmod 0600 "$TMP_DIR/curl.conf"
 curl --config "$TMP_DIR/curl.conf" --fail --location --silent --show-error --retry 3 \
   --output "$TMP_DIR/geolite2-country.tar.gz" \
