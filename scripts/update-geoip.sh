@@ -9,7 +9,7 @@ source "$CONFIG"
 [[ -n "${MAXMIND_ACCOUNT_ID:-}" && -n "${MAXMIND_LICENSE_KEY:-}" ]] || { echo "MaxMind credentials are incomplete" >&2; exit 1; }
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-printf 'user = "%s:%s"\\n' "$MAXMIND_ACCOUNT_ID" "$MAXMIND_LICENSE_KEY" > "$TMP/curl.conf"
+printf 'user = "%s:%s"\n' "$MAXMIND_ACCOUNT_ID" "$MAXMIND_LICENSE_KEY" > "$TMP/curl.conf"
 chmod 0600 "$TMP/curl.conf"
 curl --config "$TMP/curl.conf" --fail --location --silent --show-error --retry 3 \
   --output "$TMP/geolite2-country.tar.gz" \
