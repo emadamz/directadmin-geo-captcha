@@ -55,4 +55,4 @@ except Exception:
         os.unlink(tmp)
     shutil.copy2(backup, config)
     raise
-print(f"Updated LiteSpeed GeoIP2 configuration. Backup: {backup}")
+print(f"Updated LiteSpeed GeoIP2 configuration.\\nBACKUP={backup}")
